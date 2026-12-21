@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>순공 타이머</title>
+<meta name="claude:search" content="Korean study stopwatch (순공 타이머, 공부 타이머) set like a printed exam paper: an editable title on top, a large stopwatch button on the left and eight goal bars on the right, from 30 minutes to 8 hours. Pressing the stopwatch starts or pauses it; every bar starts full, drains as time passes and shows its percentage, with a line at each 10%. Finished goals get a red grading circle. Black on white with a dark theme.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@900&family=Noto+Serif+KR:wght@500;700&display=swap">
+<style>
+/* 시험지: 흰 종이, 검은 잉크, 채점용 빨간 색연필 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#161616);--ink:light-dark(#141414,#efece6);--mut:light-dark(#666666,#a5a199);
+--line:light-dark(#8e8e8e,#75726d);--red:light-dark(#d8241a,#ff6052)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{min-height:100%;margin:0;padding-inline:max(16px,3vw,50vw - 700px);display:flex;flex-direction:column;overflow-x:clip;
+background:var(--bg);color:var(--ink);font:500 1.0625rem/1.35 "Noto Serif KR","Apple SD Gothic Neo","Malgun Gothic",serif;word-break:keep-all}
+h1,#time,.pct{font-family:"Gothic A1","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:900}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--red);outline-offset:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* 제목 */
+header{padding:clamp(8px,3vh,32px) 0 clamp(6px,2vh,20px);text-align:center;border-bottom:4px solid var(--ink);box-shadow:0 3px 0 var(--bg),0 4px 0 var(--ink)}
+#day{margin:0 0 .3em}
+h1{display:inline-block;max-width:100%;margin:0;padding:0 .2em;font-size:clamp(2rem,2.2vw + 2.6vh,3.5rem);line-height:1.2;letter-spacing:-.02em;word-spacing:.08em;overflow-wrap:anywhere;cursor:text;border-radius:4px}
+h1:hover{background:light-dark(#f1f1f1,#262626)}
+h1:focus-visible{outline:2px solid var(--ink);outline-offset:0}
+
+/* 왼쪽 타이머 · 오른쪽 바 */
+main{flex:1;margin-top:4px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8.6fr)}
+#watch{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,2vh,20px);padding:clamp(8px,2.4vh,36px) clamp(16px,3vw,48px) clamp(8px,2.4vh,36px) 0}
+#go{display:block;width:min(100%,440px,50vh);padding:0;border:0;background:none;border-radius:40%}
+#go svg{display:block;width:100%;height:auto}
+#go text{text-anchor:middle;fill:var(--ink)}
+#go .mut{fill:var(--mut);font-size:16px}
+#crown{transition:transform .12s}
+#go:active #crown{transform:translateY(7px)}
+#go.off #time{fill:var(--mut)}
+#again{min-height:44px;padding:0 22px;border:1.5px solid var(--ink);border-radius:999px;background:none}
+#again:disabled{opacity:.35;cursor:default}
+#again:enabled:hover{background:var(--ink);color:var(--bg)}
+
+ol{list-style:none;margin:0;padding:clamp(8px,2.4vh,28px) 0 clamp(8px,2.4vh,28px) clamp(16px,3vw,48px);border-left:1px solid var(--ink);
+display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-content:center;column-gap:clamp(14px,1.8vw,26px)}
+li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-height:clamp(34px,8.4vh,84px)}
+/* 바: 10%마다 줄, 50% 줄은 조금 굵게. 줄은 채워진 곳에선 종이색, 비워진 곳에선 회색 */
+.bar,.bar i{--g:linear-gradient(var(--c) 0 0) 50%/4px 100% no-repeat,repeating-linear-gradient(90deg,var(--c) 0 1px,transparent 1px calc(10% - 1px),var(--c) calc(10% - 1px) 10%)}
+.bar{--c:var(--line);position:relative;width:100%;width:round(down,100%,10px);height:clamp(20px,4.4vh,44px);background:var(--g)}
+.bar i{--c:var(--bg);position:absolute;inset:0;background:var(--g),var(--ink);clip-path:inset(0 calc(var(--p,0)*1%) 0 0)}
+.bar::after{content:"";position:absolute;inset:0;border:2px solid var(--ink)}
+.pct{position:relative;width:3.75em;padding-left:.3em;font-size:clamp(1.1875rem,.8vw + 1.7vh,1.875rem);line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pct span{position:relative;top:.09em}
+.pct svg{position:absolute;left:-.2em;top:-.42em;width:3.85em;height:1.84em;overflow:visible;fill:none;stroke:var(--red);stroke-width:3;stroke-linecap:round;visibility:hidden}
+.done svg{visibility:visible}
+.done path{animation:mark .55s ease-out}
+@keyframes mark{from{stroke-dasharray:0 3}to{stroke-dasharray:1.3 3}}
+.goal{padding-bottom:.12em;font-size:clamp(.9375rem,.55vw + 1.4vh,1.3125rem);line-height:1.25}
+.goal b{font-weight:700;margin-right:.4em}
+
+@media(max-width:900px) and (min-height:481px){.goal b{display:block}}
+/* 휴대폰 세로: 옆에 놓을 폭이 없어 바를 타이머 아래로 내린다 */
+@media(max-width:600px){
+main{display:block}
+#watch{padding:14px 0 12px;gap:8px}
+#go{width:min(54vw,240px)}
+ol{padding:8px 0 16px;border-left:0;border-top:1px solid var(--ink)}
+li{min-height:44px}
+.bar{height:28px}
+}
+@media(prefers-reduced-motion:reduce){#crown{transition:none}.done path{animation:none}}
+</style>
+</head>
+<body>
+<header>
+<p id="day"></p>
+<h1 id="name" contenteditable="plaintext-only" spellcheck="false" title="눌러서 제목 바꾸기">오늘의 시험</h1>
+</header>
+<main>
+<section id="watch" aria-label="타이머">
+<button id="go" type="button" aria-label="눌러서 시작">
+<svg viewBox="0 0 260 296" aria-hidden="true">
+<g fill="var(--ink)">
+<g transform="rotate(41 130 170)"><rect x="123" y="36" width="14" height="16"/><rect x="116" y="26" width="28" height="13" rx="3"/></g>
+<g id="crown"><rect x="118" y="24" width="24" height="30"/><rect x="103" y="4" width="54" height="25" rx="5"/><path d="M114 9v15M122 9v15M130 9v15M138 9v15M146 9v15" stroke="var(--bg)" stroke-width="2"/></g>
+<circle cx="130" cy="170" r="122"/>
+</g>
+<g fill="none">
+<circle cx="130" cy="170" r="113" stroke="var(--bg)" stroke-width="1.5"/>
+<circle cx="130" cy="170" r="105" fill="var(--bg)"/>
+<g transform="rotate(-90 130 170)" stroke="var(--ink)">
+<circle cx="130" cy="170" r="96" stroke-width="7" pathLength="60" stroke-dasharray=".14 .86" stroke-dashoffset=".07"/>
+<circle cx="130" cy="170" r="92.5" stroke-width="14" pathLength="12" stroke-dasharray=".07 .93" stroke-dashoffset=".035"/>
+</g>
+<path id="hand" d="M130 68v20" stroke="var(--red)" stroke-width="6" stroke-linecap="round"/>
+</g>
+<text class="mut" x="130" y="137">순공 시간</text>
+<text id="time" x="130" y="182" font-size="33">00:00:00</text>
+<text class="mut" id="say" x="130" y="213">눌러서 시작</text>
+</svg>
+</button>
+<p class="sr" role="timer" id="spoken"></p>
+<button id="again" type="button" disabled>초기화</button>
+</section>
+<ol id="goals"></ol>
+</main>
+<script>
+{
+const GOALS = [
+  [0.5, '30분', '최소'],
+  [1, '1시간', '노력'],
+  [3, '3시간', '서울대기본값'],
+  [4, '4시간', '공부 좀 하는 사람'],
+  [5, '5시간', '공부 잘하는 사람'],
+  [6, '6시간', '한계 돌파'],
+  [7, '7시간', '지옥'],
+  [8, '8시간', '신'],
+];
+const TITLE = '오늘의 시험', KEY = 'sungong-timer';
+const $ = id => document.getElementById(id);
+
+// acc: 멈출 때까지 쌓인 시간(ms), at: 지금 재기 시작한 시각(멈춰 있으면 0), old: 초기화 직전 시간(되돌리기용), t: 마지막으로 바꾼 시각
+const clean = o => ({acc: +o?.acc || 0, at: +o?.at || 0, old: +o?.old || 0, t: +o?.t || 0, name: String(o?.name || TITLE)});
+const load = () => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return clean(); } };
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+let S = load(), push = () => {}, timer;
+const spent = () => S.acc + (S.at ? Math.max(0, Date.now() - S.at) : 0);
+
+$('goals').innerHTML = GOALS.map(([, time, name]) => `<li>
+<div class="bar" aria-hidden="true"><i></i></div>
+<div class="pct"><span></span><svg viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" vector-effect="non-scaling-stroke" d="M64 5C36-1 7 7 4 24c-3 16 22 23 50 22 26-1 43-10 42-24C95 9 72 2 42 6"/></svg></div>
+<div class="goal"><b>${time}</b>${name}</div></li>`).join('');
+const rows = [...$('goals').children].map(li => ({li, fill: li.querySelector('i'), pct: li.querySelector('span')}));
+
+function draw() {
+  const ms = spent(), sec = Math.floor(ms / 1000), two = n => String(Math.floor(n)).padStart(2, '0');
+  const time = `${two(sec / 3600)}:${two(sec / 60 % 60)}:${two(sec % 60)}`;
+  const say = S.at ? '눌러서 멈춤' : ms ? '눌러서 계속' : '눌러서 시작';
+  $('time').textContent = time;
+  $('say').textContent = say;
+  $('spoken').textContent = `순공 시간 ${time}`;
+  $('hand').setAttribute('transform', `rotate(${sec % 60 * 6} 130 170)`);
+  $('go').setAttribute('aria-label', say);
+  $('go').classList.toggle('off', !S.at && ms > 0);
+  $('again').disabled = !ms && !S.old;
+  $('again').textContent = ms || !S.old ? '초기화' : '되돌리기';
+  rows.forEach((r, i) => {
+    const goal = GOALS[i][0] * 3600000, done = ms >= goal;
+    r.fill.style.setProperty('--p', done ? 100 : ms / goal * 100);
+    r.pct.textContent = done ? '100%' : ms ? (Math.floor(ms * 1000 / goal) / 10).toFixed(1) + '%' : '0%';
+    r.li.classList.toggle('done', done);
+  });
+  if (document.activeElement !== $('name') && $('name').textContent !== S.name) $('name').textContent = S.name;
+  $('day').textContent = new Date().toLocaleDateString('ko-KR', {year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'});
+  document.title = S.at ? `${time} · 순공 타이머` : '순공 타이머';
+}
+// 초가 바뀌는 순간에 맞춰 다시 그린다
+function tick() {
+  draw();
+  clearTimeout(timer);
+  timer = setTimeout(tick, S.at ? 1000 - spent() % 1000 : 1000);
+}
+function save() {
+  S.t = Math.max(Date.now(), S.t + 1);
+  store();
+  push();
+  tick();
+}
+
+$('go').onclick = () => {
+  if (S.at) { S.acc = spent(); S.at = 0; }
+  else { S.at = Date.now(); S.old = 0; }
+  save();
+};
+$('again').onclick = () => {
+  const ms = spent();
+  if (ms) { S.old = ms; S.acc = S.at = 0; }
+  else { S.acc = S.old; S.old = 0; }
+  save();
+};
+$('name').addEventListener('beforeinput', e => {
+  if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') { e.preventDefault(); $('name').blur(); }
+});
+$('name').addEventListener('blur', () => {
+  const name = $('name').textContent.replace(/\s+/g, ' ').trim() || TITLE;
+  $('name').textContent = name;
+  if (name !== S.name) { S.name = name; save(); }
+});
+document.addEventListener('visibilitychange', tick);
+addEventListener('storage', e => { if (e.key === KEY) { S = load(); tick(); } });
+tick();
+
+// claude.ai 링크로 열면 내 계정에도 저장한다. 브라우저 기록이 지워지거나 기기를 바꿔도 이어서 잴 수 있다
+async function sync() {
+  let known = S.t; // 저장돼 있던 기록의 t. S.t가 이보다 크면 그 뒤에 내가 버튼을 누른 것
+  const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+  const id = db && user && await user.id();
+  if (!id) return;
+  const doc = db.doc(`data/users/${id}/timer`);
+  let ready = false, busy = false, more = false;
+  push = async () => { // 한 번에 하나씩만 쓴다. 계정에 있던 기록을 읽기 전에는 덮어쓰지 않는다
+    if (!ready) return;
+    if (busy) { more = true; return; }
+    busy = true;
+    do { more = false; try { await doc.set({...S}); } catch {} } while (more);
+    busy = false;
+  };
+  doc.onSnapshot(snap => {
+    const saved = clean(snap.data()), first = !ready && !snap.metadata.fromCache;
+    if (first) ready = true;
+    if (first && saved.t > known && S.t > known && S.at && !saved.at) {
+      // 기록이 도착하기 전에 시작을 눌렀다면, 0초가 아니라 저장돼 있던 시간에 이어서 잰다
+      S = {...saved, at: S.at, old: 0};
+      save();
+    } else if (saved.t > (first ? known : S.t)) {
+      S = saved;
+      known = saved.t;
+      store();
+      tick();
+    } else if (first && S.t > saved.t) push();
+  }, () => { push = () => {}; });
+}
+if (window.claude?.use) sync().catch(() => {});
+}
+</script>
+</body>
+</html>
